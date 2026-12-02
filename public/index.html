@@ -148,15 +148,11 @@
             <div class="field"><label for="my_age">Real age <span class="rec">optional</span></label><input id="my_age" type="number" min="13" max="120" inputmode="numeric" placeholder="e.g. 27"></div>
           </div>
           <p class="hint">Your Wrapped tells you your listening age. Add your real age too, just in case. We match against both.</p>
-          <details class="more" open>
-            <summary>More about you <span class="rec">recommended</span></summary>
-            <p class="hint">Just fill in what you know. Your city helps most.</p>
-            <div class="row">
-              <div class="field"><label for="my_city">City near you</label><input id="my_city" maxlength="80" placeholder="e.g. Cologne"></div>
-              <div class="field"><label for="my_time">You usually listen <span class="rec">if you know</span></label><select id="my_time"></select></div>
-            </div>
-            <div class="field"><label for="my_since">On Spotify since <span class="rec">if you know</span></label><input id="my_since" type="month" min="2008-10"></div>
-          </details>
+          <div class="field"><label for="my_city">City near you <span class="rec">optional</span></label><input id="my_city" maxlength="80" placeholder="e.g. Cologne"></div>
+          <!-- Your own listening time and start month: Wrapped doesn't tell you these, so we don't ask.
+               Kept hidden so older profiles keep their values when edited. -->
+          <select id="my_time" hidden></select>
+          <input id="my_since" type="hidden">
         </section>
 
         <!-- 3 · Instagram -->
