@@ -430,8 +430,26 @@ function renderTwinSummary(p) {
   });
 }
 
+// How many details line up, as a rough confidence (not a probability).
+// Both cards describing each other is the strongest sign, then the "connected" card (artists, song).
+function matchScore(r) {
+  let s = r.fwd && r.rev ? 60 : 35;
+  const ca = (r.common_artists || []).length;
+  s += ca >= 2 ? 20 : ca === 1 ? 10 : 0;
+  if (r.song_match) s += 10;
+  const d = r.details || [];
+  if (d.includes("city")) s += 5;
+  if (d.includes("time")) s += 3;
+  if (d.includes("since")) s += 2;
+  return Math.min(100, s);
+}
+
 function renderMatch(r) {
   const li = $("match-tpl").content.firstElementChild.cloneNode(true);
+  const score = matchScore(r);
+  li.querySelector(".score-num").textContent = score + "%";
+  li.querySelector(".score-bar i").style.width = score + "%";
+  li.querySelector(".score-label").textContent = score >= 80 ? "very likely your twin" : score >= 55 ? "likely your twin" : "possible twin";
   li.querySelector(".city").textContent = r.city || "Unknown city";
   li.querySelector(".country").textContent = countryName(r.country);
 
@@ -441,10 +459,10 @@ function renderMatch(r) {
     badge.classList.add("mutual");
     li.classList.add("top-match");
   } else if (r.fwd) {
-    badge.textContent = "Likely your twin";
+    badge.textContent = "Fits your card";
     badge.classList.add("strong");
   } else {
-    badge.textContent = "Likely their twin";
+    badge.textContent = "You fit their card";
     badge.classList.add("maybe");
   }
 
@@ -493,6 +511,7 @@ async function showMatches() {
       $("no-matches").hidden = false;
     } else {
       $("matches-title").textContent = rows.length === 1 ? "We found your twin" : rows.length + " possible twins";
+      rows.sort((a, b) => matchScore(b) - matchScore(a));
       $("matches").replaceChildren(...rows.map(renderMatch));
     }
   } catch (e) {

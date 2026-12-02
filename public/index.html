@@ -148,7 +148,7 @@
             <div class="field"><label for="my_age">Real age <span class="rec">optional</span></label><input id="my_age" type="number" min="13" max="120" inputmode="numeric" placeholder="e.g. 27"></div>
           </div>
           <p class="hint">Your Wrapped tells you your listening age. Add your real age too, just in case. We match against both.</p>
-          <div class="field"><label for="my_city">City near you <span class="rec">optional</span></label><input id="my_city" maxlength="80" placeholder="e.g. Cologne"></div>
+          <div class="field"><label for="my_city">Nearest big city <span class="rec">optional</span></label><input id="my_city" maxlength="80" placeholder="e.g. Frankfurt, not Bad Homburg"></div>
           <!-- Your own listening time and start month: Wrapped doesn't tell you these, so we don't ask.
                Kept hidden so older profiles keep their values when edited. -->
           <select id="my_time" hidden></select>
@@ -242,6 +242,7 @@
         <div class="where"><span class="city"></span><span class="country"></span></div>
         <span class="badge"></span>
       </div>
+      <div class="score"><b class="score-num"></b><span class="score-label"></span><span class="score-bar"><i></i></span></div>
       <dl class="facts"></dl>
       <p class="extra"></p>
       <a class="insta-link" target="_blank" rel="noopener"></a>

@@ -364,3 +364,8 @@ button.big { width: 100%; padding: 16px; font: 800 1.1rem var(--display); }
 .consent.partner { margin-bottom: -4px; }
 .tp-chips .chip-missing { font: 500 13px var(--body, inherit); color: var(--muted); background: transparent; border: 1px dashed #555; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .tp-chips .chip-missing:hover { color: var(--text); border-color: var(--me); }
+.score { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 10px; margin: 10px 0 4px; }
+.score-num { font: 800 1.8rem/1 var(--display); color: var(--me); font-variant-numeric: tabular-nums; }
+.score-label { color: var(--muted); font-size: 14px; }
+.score-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
+.score-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--twin), var(--me)); border-radius: inherit; }
