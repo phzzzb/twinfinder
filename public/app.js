@@ -279,11 +279,49 @@ function renderTwinPreview(collapse) {
   $("tp-main").textContent = v("twin_age") + " · " + signName(v("twin_sign"));
   $("tp-sub").textContent = [timeName(v("twin_time")) ? "listens: " + timeName(v("twin_time")).toLowerCase() : "",
     sinceName(v("twin_since")) ? "since " + sinceName(v("twin_since")) : ""].filter(Boolean).join(" · ");
-  const chips = ARTIST_IDS.map(v).filter(Boolean).concat(v("shared_song") ? ["♪ " + v("shared_song")] : []);
-  $("tp-chips").replaceChildren(...chips.map((t) => { const e = document.createElement("span"); e.textContent = t; return e; }));
-  $("tp-chips").hidden = !chips.length;
+  const chip = (t) => { const e = document.createElement("span"); e.textContent = t; return e; };
+  // Missing pieces show as grey placeholders; tapping one opens the field.
+  const missing = (t, id) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip-missing"; b.textContent = "+ " + t;
+    b.addEventListener("click", () => openTwinField(id));
+    return b;
+  };
+  const artists = ARTIST_IDS.map(v).filter(Boolean);
+  const chips = artists.map(chip);
+  if (!artists.length) chips.push(missing("Shared artists", "artist_a"));
+  chips.push(v("shared_song") ? chip("♪ " + v("shared_song")) : missing("Song you both played", "shared_song"));
+  $("tp-chips").replaceChildren(...chips);
+  $("tp-chips").hidden = false;
 }
-$("twin-edit").addEventListener("click", () => { $("twin-preview").hidden = true; $("twin-fields").hidden = false; $("twin_city").focus(); });
+function openTwinField(id) {
+  $("twin-preview").hidden = true; $("twin-fields").hidden = false;
+  $("shared-more").open = true;
+  $(id).focus();
+}
+$("twin-edit").addEventListener("click", () => openTwinField("twin_city"));
+
+// Keep what was typed if the page is reloaded before saving (this tab only, never sent anywhere).
+const DRAFT = "tf-draft";
+function saveDraft() {
+  if (profile) return;
+  const d = {};
+  FIELDS.concat(ARTIST_IDS).forEach((f) => { d[f] = $(f).value; });
+  d.share_partners = $("share_partners").checked;
+  try { sessionStorage.setItem(DRAFT, JSON.stringify(d)); } catch {}
+}
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(sessionStorage.getItem(DRAFT) || "null"); } catch {}
+  if (!d) return false;
+  FIELDS.concat(ARTIST_IDS).forEach((f) => { if (d[f]) $(f).value = d[f]; });
+  $("share_partners").checked = !!d.share_partners;
+  renderTwinPreview(true);
+  return true;
+}
+function clearDraft() { try { sessionStorage.removeItem(DRAFT); } catch {} }
+$("profile-form").addEventListener("input", saveDraft);
+$("profile-form").addEventListener("change", saveDraft);
 
 function readForm() {
   const v = (id) => $(id).value.trim();
@@ -338,6 +376,7 @@ $("profile-form").addEventListener("submit", async (ev) => {
   try {
     await api.saveProfile(user.id, p);
     profile = p;
+    clearDraft();
     setMsg(msg, "");
     await showMatches();
   } catch (e) {
@@ -759,6 +798,7 @@ function applyCard(c) {
   if (!c || c._failed || !parts.length) setMsg(msg, "Couldn’t read that. Type it in below, or try a sharper screenshot of the twin card.", "error");
   else setMsg(msg, got >= 3 ? "✓ Read from your screenshot. Tap Edit if something’s off." : "Read " + parts.join(", ") + ". Please fill in the rest.", "ok");
   renderTwinPreview(got >= 3);
+  saveDraft();
 }
 
 /* ---------- "Let your twin find you": personal twin link + story image ---------- */
@@ -906,6 +946,7 @@ async function route(u) {
   if (profile) await showMatches();
   else {
     fillForm(null);
+    restoreDraft();
     show("view-profile");
     if (pendingCard) { applyCard(pendingCard); pendingCard = null; }
   }
