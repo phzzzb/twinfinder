@@ -79,6 +79,21 @@ function supabaseApi() {
   const check = ({ data, error }) => { if (error) throw error; return data; };
   return {
     async currentUser() { return (check(await sb.auth.getSession()).session || {}).user || null; },
+    // Our old addresses forward visitors here with their login in the URL fragment (#tf=...),
+    // so people keep their profile after the move. Only accepted when coming from those addresses
+    // and when nobody is signed in here yet.
+    async adoptSession() {
+      const m = /^#tf=([^&]+)/.exec(location.hash);
+      if (!m) return;
+      history.replaceState(null, "", location.pathname + location.search);
+      const OLD = ["https://twinfinder-57f.pages.dev", "https://twinfinder-app.netlify.app"];
+      if (!OLD.some((o) => document.referrer.startsWith(o))) return;
+      if ((await sb.auth.getSession()).data.session) return;
+      try {
+        const t = JSON.parse(atob(decodeURIComponent(m[1])));
+        if (t && t.r) await sb.auth.setSession({ access_token: t.a || "", refresh_token: t.r });
+      } catch (e) { console.warn("login handover failed", e); }
+    },
     onAuthChange(cb) { sb.auth.onAuthStateChange((_e, session) => cb(session ? session.user : null)); },
     async start() { check(await sb.auth.signInAnonymously()); },
     async signOut() { await sb.auth.signOut(); },
@@ -906,6 +921,7 @@ async function route(u) {
   loadFeed();
   $("demo-banner").hidden = !DEMO;
 
+  if (api.adoptSession) await api.adoptSession();
   let lastId;
   api.onAuthChange((u) => {
     const id = u ? u.id : null;
