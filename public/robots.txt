@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://audiotwin.pages.dev/sitemap.xml

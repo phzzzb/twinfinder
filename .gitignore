@@ -1,0 +1,7 @@
+.DS_Store
+.netlify/
+.wrangler/
+.claude/
+node_modules/
+public/_demo.html
+*.mp4

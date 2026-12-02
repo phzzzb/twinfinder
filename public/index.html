@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Find your Spotify Wrapped Audio Twin · Twinfinder</title>
+  <meta name="description" content="Wrapped 2026 gave you an Audio Twin. Upload your twin card screenshot and find the real person behind it. Free, no signup, screenshot never leaves your phone.">
+  <link rel="canonical" href="https://audiotwin.pages.dev/">
+  <meta property="og:title" content="Find your Spotify Wrapped Audio Twin">
+  <meta property="og:description" content="Wrapped showed you your Audio Twin. Find the real person behind it.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://audiotwin.pages.dev/">
+  <meta property="og:image" content="https://audiotwin.pages.dev/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#121212">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Twinfinder","url":"https://audiotwin.pages.dev/","applicationCategory":"SocialNetworkingApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"description":"Find your Spotify Wrapped 2026 Audio Twin from a screenshot of your twin card. Unofficial fan project, not affiliated with Spotify."}</script>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><span class="dots" aria-hidden="true"><i></i><i></i></span>twinfinder</a>
+    <div class="top-right">
+      <span id="count" class="count" title="Views of our posts on X &amp; other socials" hidden></span>
+      <button id="logout" class="ghost small" type="button" hidden>Reset demo</button>
+    </div>
+  </header>
+
+  <div id="demo-banner" class="demo-banner" hidden>
+    Demo mode: data stays in this browser and the matches are examples.
+  </div>
+
+  <main>
+    <!-- Start -->
+    <section id="view-login" class="view landing" hidden>
+      <section id="looking-banner" class="card looking" hidden aria-labelledby="lb-title">
+        <p class="eyebrow" id="lb-from">Someone is looking for their Audio Twin</p>
+        <h2 id="lb-title" class="lb-main"></h2>
+        <p id="lb-sub" class="lb-sub"></p>
+        <p class="hint">Does your Wrapped say this about you? Then you might be their twin.</p>
+        <div class="lb-actions">
+          <button id="lb-yes" type="button">That’s me</button>
+          <button id="lb-no" class="ghost" type="button">Not me, find my own twin</button>
+        </div>
+      </section>
+      <div class="hero2">
+        <p class="eyebrow">Wrapped 2026 · Audio Twin</p>
+        <h1>Find your <span class="grad">Audio&nbsp;Twin.</span></h1>
+        <p class="lead">Upload the twin card from your Wrapped. When your twin uploads theirs, you see each other’s Instagram.</p>
+        <div id="stats" class="stats" hidden>
+          <div hidden><b id="stat-visits">0</b><span>visits</span></div>
+          <div hidden><b id="stat-people">0</b><span>people looking</span></div>
+          <div hidden><b id="stat-pairs">0</b><span>twins found</span></div>
+        </div>
+        <p id="stats-tag" class="stats-tag">New: find your twin from one screenshot</p>
+        <label class="upload-btn" for="card-file" id="upload-label">
+          <span class="upload-main">Upload your Audio Twin card</span>
+          <span class="upload-sub">Your twin card + the “connected” card. Pick both at once</span>
+        </label>
+        <input id="card-file" class="sr-only" type="file" accept="image/*" multiple>
+        <button id="login-btn" class="linkish" type="button">No screenshot? Type it in</button>
+        <p id="login-msg" class="msg" role="status"></p>
+        <p class="fine">Your screenshot is read on your phone and never uploaded. No account, no email, no tracking.</p>
+      </div>
+
+      <section class="card search-me" aria-labelledby="sm-title">
+        <h2 id="sm-title">Is someone looking for you?</h2>
+        <p class="hint">Their Wrapped describes you. Enter what your own Wrapped says about you.</p>
+        <form id="search-form" class="search-row" novalidate>
+          <div class="field"><label for="s_country">Your country</label><select id="s_country"></select></div>
+          <div class="field"><label for="s_age">Listening age</label><input id="s_age" type="number" min="13" max="120" inputmode="numeric" placeholder="e.g. 24"></div>
+          <div class="field"><label for="s_sign">Star sign</label><select id="s_sign"></select></div>
+          <button id="search-btn" type="submit">Search</button>
+        </form>
+        <p id="search-msg" class="msg" role="status"></p>
+        <ul id="search-results" class="desc-list"></ul>
+        <button id="search-join" class="small" type="button" hidden>That’s me. Connect with them</button>
+      </section>
+
+      <section id="feed-wrap" class="feed-wrap" hidden>
+        <p class="eyebrow">People looking for their twin · swipe</p>
+        <ul id="feed" class="feed"></ul>
+      </section>
+    </section>
+
+    <!-- Profile form -->
+    <section id="view-profile" class="view flow" hidden>
+      <div class="section-head center">
+        <h1>Almost there</h1>
+        <p class="lead">Three quick steps, about 30 seconds.</p>
+      </div>
+
+      <form id="profile-form" novalidate>
+        <!-- 1 · Twin -->
+        <section class="card step">
+          <div class="step-head">
+            <span class="num">1</span><h2>Your twin</h2>
+            <label class="btn-like" for="card-file-2" id="read-label">Read screenshots</label>
+            <input id="card-file-2" class="sr-only" type="file" accept="image/*" multiple>
+          </div>
+          <p id="ocr-msg" class="msg" role="status">Pick your twin card and the “connected” card. Or type it in below.</p>
+
+          <div id="twin-preview" class="twin-preview" hidden>
+            <p class="tp-place" id="tp-place"></p>
+            <p class="tp-main" id="tp-main"></p>
+            <p class="tp-sub" id="tp-sub"></p>
+            <p class="tp-chips" id="tp-chips"></p>
+            <button id="twin-edit" class="linkish" type="button">Edit details</button>
+          </div>
+
+          <div id="twin-fields" class="step-fields">
+            <div class="row">
+              <div class="field"><label for="twin_city">Located near</label><input id="twin_city" maxlength="80" placeholder="e.g. Riga"></div>
+              <div class="field"><label for="twin_country">Country</label><select id="twin_country" required></select></div>
+            </div>
+            <div class="row">
+              <div class="field"><label for="twin_age">Age</label><input id="twin_age" type="number" min="13" max="120" inputmode="numeric" placeholder="e.g. 42" required></div>
+              <div class="field"><label for="twin_sign">Star sign</label><select id="twin_sign" required></select></div>
+            </div>
+            <div class="row">
+              <div class="field"><label for="twin_time">Usually listens</label><select id="twin_time"></select></div>
+              <div class="field"><label for="twin_since">On Spotify since</label><input id="twin_since" type="month" min="2008-10"></div>
+            </div>
+            <details id="shared-more" class="more" open>
+              <summary>Shared artists &amp; song <span class="rec">recommended</span></summary>
+              <p class="hint">From the “connected” card: “You both switch from <b>Artist 1</b> to <b>Artist 2</b>”.</p>
+              <div class="row">
+                <div class="field"><label for="artist_a">Artist 1</label><input id="artist_a" maxlength="100" placeholder="e.g. Calvin Harris"></div>
+                <div class="field"><label for="artist_b">Artist 2</label><input id="artist_b" maxlength="100" placeholder="e.g. Werenoi"></div>
+              </div>
+              <div class="field"><label for="shared_song">Song you both played</label><input id="shared_song" maxlength="200" placeholder="e.g. When Love Takes Over"></div>
+            </details>
+          </div>
+        </section>
+
+        <!-- 2 · You -->
+        <section class="card step">
+          <div class="step-head"><span class="num">2</span><h2>You</h2></div>
+          <p class="hint">So your twin finds you too.</p>
+          <div class="row">
+            <div class="field"><label for="my_country">Your country</label><select id="my_country" required></select></div>
+            <div class="field"><label for="my_sign">Star sign</label><select id="my_sign" required></select></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="my_listening_age">Listening age</label><input id="my_listening_age" type="number" min="13" max="120" inputmode="numeric" placeholder="from your Wrapped"></div>
+            <div class="field"><label for="my_age">Real age <span class="rec">optional</span></label><input id="my_age" type="number" min="13" max="120" inputmode="numeric" placeholder="e.g. 27"></div>
+          </div>
+          <p class="hint">Your Wrapped tells you your listening age. Add your real age too, just in case. We match against both.</p>
+          <details class="more">
+            <summary>More about you <span class="rec">optional</span></summary>
+            <div class="row">
+              <div class="field"><label for="my_city">City near you</label><input id="my_city" maxlength="80" placeholder="e.g. Cologne"></div>
+              <div class="field"><label for="my_time">You usually listen</label><select id="my_time"></select></div>
+            </div>
+            <div class="field"><label for="my_since">On Spotify since</label><input id="my_since" type="month" min="2008-10"></div>
+          </details>
+        </section>
+
+        <!-- 3 · Instagram -->
+        <section class="card step">
+          <div class="step-head"><span class="num">3</span><h2>Your Instagram</h2></div>
+          <div class="prefix"><span>@</span><input id="instagram" maxlength="31" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yourname" aria-label="Instagram username" required></div>
+          <label class="consent" for="consent">
+            <input id="consent" type="checkbox" required>
+            <span>I’m 18+ and agree to the <a href="privacy.html" target="_blank" rel="noopener">privacy policy</a>. My Instagram is only shown to my match. My twin’s description and my country are shown publicly, without my name.</span>
+          </label>
+          <button id="save-btn" class="big" type="submit">Find my twin</button>
+          <button id="cancel-edit" class="ghost" type="button" hidden>Cancel</button>
+          <p id="profile-msg" class="msg" role="status"></p>
+        </section>
+      </form>
+    </section>
+
+    <!-- Matches -->
+    <section id="view-matches" class="view" hidden>
+      <div class="section-head with-actions">
+        <div>
+          <p class="eyebrow">Your matches</p>
+          <h1 id="matches-title">Searching …</h1>
+        </div>
+        <div class="head-actions">
+          <button id="refresh" class="ghost small" type="button">Search again</button>
+          <button id="edit" class="ghost small" type="button">Edit profile</button>
+        </div>
+      </div>
+
+      <div id="my-twin" class="card twin-summary"></div>
+
+      <div class="card share-twin">
+        <div>
+          <h2>Let your twin find you</h2>
+          <p class="hint">Post this in your story. Whoever fits the description gets your link, taps “That’s me” and is matched with you as soon as they join.</p>
+        </div>
+        <div class="share-actions">
+          <button id="story-btn" type="button">Share story image</button>
+          <button id="link-btn" class="ghost" type="button">Copy my twin link</button>
+        </div>
+        <p id="share-msg" class="msg" role="status"></p>
+      </div>
+
+      <p id="matches-msg" class="msg" role="status"></p>
+      <ul id="matches" class="matches"></ul>
+
+      <div id="no-matches" class="card empty" hidden>
+        <h2>Your twin isn’t here yet.</h2>
+        <p>The more people join, the sooner they show up. Share the link, ideally in your story when you post your Wrapped, and check back in a few days.</p>
+        <div class="share">
+          <input id="share-url" readonly aria-label="Link to this page">
+          <button id="copy" class="small" type="button">Share link</button>
+        </div>
+      </div>
+
+      <details class="danger">
+        <summary>Delete profile</summary>
+        <p>Deletes your profile and everything you entered. You can create a new one any time.</p>
+        <button id="delete" class="warn small" type="button">Delete profile for good</button>
+      </details>
+    </section>
+
+    <p id="boot" class="boot">Loading …</p>
+  </main>
+
+  <footer class="foot">
+    <span>A fan project. Not affiliated with Spotify. You copy your details from your own Wrapped.</span>
+    <nav class="legal"><a href="contact.html">Contact</a><a href="privacy.html">Privacy</a></nav>
+  </footer>
+
+  <template id="desc-tpl">
+    <li class="desc">
+      <p class="desc-from"></p>
+      <p class="desc-main"></p>
+      <p class="desc-sub"></p>
+    </li>
+  </template>
+
+  <template id="match-tpl">
+    <li class="card match">
+      <div class="match-top">
+        <div class="where"><span class="city"></span><span class="country"></span></div>
+        <span class="badge"></span>
+      </div>
+      <dl class="facts"></dl>
+      <p class="extra"></p>
+      <a class="insta-link" target="_blank" rel="noopener"></a>
+    </li>
+  </template>
+
+  <script src="vendor/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+-- Twinfinder: Datenbank-Schema für Supabase
+-- Im Supabase-Dashboard unter "SQL Editor" komplett ausführen.
+
+create table if not exists public.profiles (
+  id            uuid primary key references auth.users(id) on delete cascade,
+  instagram     text not null unique check (instagram ~ '^[a-z0-9._]{1,30}$'),
+
+  -- Über dich (so würde dein Twin dich in seinem Wrapped sehen)
+  my_city       text not null default '' check (char_length(my_city) <= 80),
+  my_country    char(2) not null,
+  my_age        smallint check (my_age between 13 and 120),
+  my_listening_age smallint check (my_listening_age between 13 and 120),
+  my_sign       text check (my_sign in ('widder','stier','zwillinge','krebs','loewe','jungfrau','waage','skorpion','schuetze','steinbock','wassermann','fische')),
+  my_time       text check (my_time in ('morgen','vormittag','mittag','nachmittag','abend','nacht')),
+  my_since      text check (my_since ~ '^\d{4}-\d{2}$'),
+
+  -- Dein Twin, wie er in deinem Wrapped beschrieben wird
+  twin_city     text not null default '' check (char_length(twin_city) <= 80),
+  twin_country  char(2) not null,
+  twin_age      smallint check (twin_age between 13 and 120),
+  twin_sign     text check (twin_sign in ('widder','stier','zwillinge','krebs','loewe','jungfrau','waage','skorpion','schuetze','steinbock','wassermann','fische')),
+  twin_time     text check (twin_time in ('morgen','vormittag','mittag','nachmittag','abend','nacht')),
+  twin_since    text check (twin_since ~ '^\d{4}-\d{2}$'),
+
+  -- Was euch verbindet
+  shared_artists text[] not null default '{}' check (cardinality(shared_artists) <= 4),
+  shared_song    text not null default '' check (char_length(shared_song) <= 200),
+  twin_song      text not null default '' check (char_length(twin_song) <= 200),
+
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+-- Nötig, wenn "Grant API access to new tables automatically" aus ist.
+-- Was jemand tatsächlich sieht, regeln die Policies darunter.
+revoke all on public.profiles from anon;
+grant select, insert, update, delete on public.profiles to authenticated;
+
+-- Jeder sieht und ändert nur das eigene Profil. Andere Profile sind nur
+-- über find_twins() erreichbar, und dort nur, wenn sie wirklich passen.
+drop policy if exists "eigenes Profil lesen" on public.profiles;
+drop policy if exists "eigenes Profil anlegen" on public.profiles;
+drop policy if exists "eigenes Profil ändern" on public.profiles;
+drop policy if exists "eigenes Profil löschen" on public.profiles;
+create policy "eigenes Profil lesen"   on public.profiles for select to authenticated using (auth.uid() = id);
+create policy "eigenes Profil anlegen" on public.profiles for insert to authenticated with check (auth.uid() = id);
+create policy "eigenes Profil ändern"  on public.profiles for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+create policy "eigenes Profil löschen" on public.profiles for delete to authenticated using (auth.uid() = id);
+
+-- Matching (Version 3)
+-- Kern: Land + Alter + Sternzeichen der Twin-Beschreibung passen auf eine Person
+--       (Alter darf das echte Alter oder das "Listening Age" sein).
+-- Treffer, wenn der Kern in beide Richtungen passt ("gegenseitig"),
+-- oder in eine Richtung plus mindestens eine Bestätigung:
+-- gemeinsamer Artist, gemeinsamer Song, gleiche Stadt, Hörzeit oder Startmonat.
+-- So klappt es auch, wenn Spotify-Twins nicht gegenseitig sind. Gleiche Logik wie app.js.
+
+create extension if not exists unaccent with schema extensions;
+
+-- "Rīga" / "riga " / "RIGA" -> "riga"
+create or replace function public.norm_txt(t text) returns text
+language sql stable as $$
+  select regexp_replace(lower(extensions.unaccent(coalesce(t, ''))), '[^[:alnum:]]+', '', 'g')
+$$;
+
+-- Nur der Titel zählt: "When Love Takes Over – David Guetta" -> "whenlovetakesover"
+create or replace function public.norm_song(t text) returns text
+language sql stable as $$
+  select public.norm_txt(split_part(split_part(split_part(coalesce(t, ''), ' – ', 1), ' — ', 1), ' - ', 1))
+$$;
+
+create or replace function public.person_fits(
+  t_country text, t_age int, t_sign text,
+  o_country text, o_age int, o_listening_age int, o_sign text
+) returns boolean language sql immutable as $$
+  select coalesce(t_country = o_country and t_sign = o_sign
+                  and t_age is not null and (t_age = o_age or t_age = o_listening_age), false)
+$$;
+
+-- Welche Zusatzangaben der Twin-Beschreibung t passen auf Person o?
+create or replace function public.detail_hits(
+  t_city text, t_time text, t_since text, o_city text, o_time text, o_since text
+) returns text[] language sql stable as $$
+  select array_remove(array[
+    case when public.norm_txt(t_city) <> '' and public.norm_txt(t_city) = public.norm_txt(o_city) then 'city' end,
+    case when t_time is not null and t_time = o_time then 'time' end,
+    case when t_since is not null and t_since = o_since then 'since' end
+  ], null)
+$$;
+
+drop function if exists public.find_twins();
+create function public.find_twins()
+returns table (
+  instagram text, city text, country text, age smallint, sign text,
+  fwd boolean, rev boolean, common_artists text[], song_match boolean,
+  shared_song text, details text[]
+)
+language sql stable security definer set search_path = public, extensions as $$
+  with me as (select * from profiles where id = auth.uid()),
+  pairs as (
+    select o.*,
+      person_fits(me.twin_country, me.twin_age, me.twin_sign, o.my_country, o.my_age, o.my_listening_age, o.my_sign) as f,
+      person_fits(o.twin_country, o.twin_age, o.twin_sign, me.my_country, me.my_age, me.my_listening_age, me.my_sign) as r,
+      detail_hits(me.twin_city, me.twin_time, me.twin_since, o.my_city, o.my_time, o.my_since) as hf,
+      detail_hits(o.twin_city, o.twin_time, o.twin_since, me.my_city, me.my_time, me.my_since) as hr,
+      (norm_song(me.shared_song) <> '' and norm_song(me.shared_song) = norm_song(o.shared_song)) as sm,
+      array(select distinct trim(v) from unnest(o.shared_artists) v
+            where norm_txt(v) <> '' and norm_txt(v) in (select norm_txt(u) from unnest(me.shared_artists) u)) as ca
+    from me cross join profiles o
+    where o.id <> me.id
+  )
+  select instagram, my_city, my_country, my_age, my_sign, f, r, ca, sm, shared_song,
+         array(select distinct x from unnest(case when f then hf else '{}' end || case when r then hr else '{}' end) x)
+  from pairs
+  where (f and r)
+     or ((f or r) and (cardinality(ca) > 0 or sm
+                       or (f and cardinality(hf) > 0) or (r and cardinality(hr) > 0)))
+  order by (f and r) desc, cardinality(ca) desc, sm desc
+  limit 50
+$$;
+
+revoke all on function public.find_twins() from public, anon;
+grant execute on function public.find_twins() to authenticated;
+
+-- Anzahl Profile für die Startseite (ohne Login sichtbar, verrät nichts anderes).
+create or replace function public.twin_count()
+returns bigint language sql stable security definer set search_path = public as $$
+  select count(*) from profiles
+$$;
+
+revoke all on function public.find_twins() from public, anon;
+grant execute on function public.find_twins() to authenticated;
+grant execute on function public.twin_count() to anon, authenticated;
+
+-- ===== Update 4 (öffentliche Suche) =====
+-- Update 4: öffentliche Suche ohne Login.
+-- Gibt nur Twin-Beschreibungen + Land des Suchenden heraus, nie Instagram oder die eigene Stadt.
+
+-- Neueste Twin-Beschreibungen für den Feed auf der Startseite.
+create or replace function public.recent_looking()
+returns table (from_country text, twin_city text, twin_country text, twin_age smallint,
+               twin_sign text, twin_time text, twin_since text)
+language sql stable security definer set search_path = public as $$
+  select my_country, twin_city, twin_country, twin_age, twin_sign, twin_time, twin_since
+  from profiles order by created_at desc limit 24
+$$;
+
+-- "Is someone looking for you?": Twin-Beschreibungen, die auf Land + Alter + Sternzeichen passen.
+create or replace function public.looking_for(p_country text, p_age int, p_sign text)
+returns table (from_country text, twin_city text, twin_country text, twin_age smallint,
+               twin_sign text, twin_time text, twin_since text)
+language sql stable security definer set search_path = public as $$
+  select my_country, twin_city, twin_country, twin_age, twin_sign, twin_time, twin_since
+  from profiles
+  where twin_country = upper(p_country) and twin_age = p_age
+    and (p_sign is null or p_sign = '' or twin_sign = p_sign)
+  order by created_at desc limit 30
+$$;
+
+-- Personen + gefundene Paare (gleiche Regel wie find_twins).
+create or replace function public.twin_stats()
+returns json language sql stable security definer set search_path = public, extensions as $$
+  with pairs as (
+    select
+      person_fits(a.twin_country, a.twin_age, a.twin_sign, b.my_country, b.my_age, b.my_listening_age, b.my_sign) as f,
+      person_fits(b.twin_country, b.twin_age, b.twin_sign, a.my_country, a.my_age, a.my_listening_age, a.my_sign) as r,
+      cardinality(detail_hits(a.twin_city, a.twin_time, a.twin_since, b.my_city, b.my_time, b.my_since)) > 0 as hf,
+      cardinality(detail_hits(b.twin_city, b.twin_time, b.twin_since, a.my_city, a.my_time, a.my_since)) > 0 as hr,
+      (norm_song(a.shared_song) <> '' and norm_song(a.shared_song) = norm_song(b.shared_song)) as sm,
+      exists (select 1 from unnest(a.shared_artists) x join unnest(b.shared_artists) y
+              on norm_txt(x) <> '' and norm_txt(x) = norm_txt(y)) as ca
+    from profiles a join profiles b
+      on a.id < b.id and (a.twin_country = b.my_country or b.twin_country = a.my_country)
+  )
+  select json_build_object(
+    'people', (select count(*) from profiles),
+    'pairs', (select count(*) from pairs
+              where (f and r) or ((f or r) and (ca or sm or (f and hf) or (r and hr))))
+  )
+$$;
+
+revoke all on function public.recent_looking() from public;
+revoke all on function public.looking_for(text, int, text) from public;
+revoke all on function public.twin_stats() from public;
+grant execute on function public.recent_looking() to anon, authenticated;
+grant execute on function public.looking_for(text, int, text) to anon, authenticated;
+grant execute on function public.twin_stats() to anon, authenticated;
+
+-- ===== Update 5 (Besucher) =====
+-- Update 5: echter Besucherzähler (nur eine Zahl, keine IP, kein Cookie).
+create table if not exists public.site_stats (id int primary key default 1 check (id = 1), visits bigint not null default 0);
+insert into public.site_stats (id, visits) values (1, 0) on conflict do nothing;
+alter table public.site_stats enable row level security;
+revoke all on public.site_stats from anon, authenticated;
+
+-- Zählt einen Besuch und gibt alle Zahlen für die Startseite zurück.
+create or replace function public.hit()
+returns json language sql volatile security definer set search_path = public, extensions as $$
+  with u as (update site_stats set visits = visits + 1 where id = 1 returning visits)
+  select (twin_stats()::jsonb || jsonb_build_object('visits', (select visits from u)))::json
+$$;
+
+revoke all on function public.hit() from public;
+grant execute on function public.hit() to anon, authenticated;
+
+-- ===== Update 6 (Tippfehler-tolerant) =====
+-- Update 6: fast gleiche Namen zählen als Treffer (Tippfehler aus der Screenshot-Erkennung).
+create extension if not exists fuzzystrmatch with schema extensions;
+
+-- a, b schon normalisiert. Gleich, oder 1 Tippfehler ab 5 Zeichen, 2 ab 10 Zeichen.
+create or replace function public.fuzzy_eq(a text, b text) returns boolean
+language sql immutable set search_path = public, extensions as $$
+  select coalesce(a <> '' and b <> '' and (a = b or (
+    least(length(a), length(b)) >= 5
+    and extensions.levenshtein(left(a, 255), left(b, 255)) <= case when least(length(a), length(b)) >= 10 then 2 else 1 end)), false)
+$$;
+
+-- Stadt ebenfalls tolerant vergleichen.
+create or replace function public.detail_hits(
+  t_city text, t_time text, t_since text, o_city text, o_time text, o_since text
+) returns text[] language sql stable set search_path = public, extensions as $$
+  select array_remove(array[
+    case when fuzzy_eq(public.norm_txt(t_city), public.norm_txt(o_city)) then 'city' end,
+    case when t_time is not null and t_time = o_time then 'time' end,
+    case when t_since is not null and t_since = o_since then 'since' end
+  ], null)
+$$;
+
+drop function if exists public.find_twins();
+create function public.find_twins()
+returns table (
+  instagram text, city text, country text, age smallint, sign text,
+  fwd boolean, rev boolean, common_artists text[], song_match boolean,
+  shared_song text, details text[]
+)
+language sql stable security definer set search_path = public, extensions as $$
+  with me as (select * from profiles where id = auth.uid()),
+  pairs as (
+    select o.*,
+      person_fits(me.twin_country, me.twin_age, me.twin_sign, o.my_country, o.my_age, o.my_listening_age, o.my_sign) as f,
+      person_fits(o.twin_country, o.twin_age, o.twin_sign, me.my_country, me.my_age, me.my_listening_age, me.my_sign) as r,
+      detail_hits(me.twin_city, me.twin_time, me.twin_since, o.my_city, o.my_time, o.my_since) as hf,
+      detail_hits(o.twin_city, o.twin_time, o.twin_since, me.my_city, me.my_time, me.my_since) as hr,
+      fuzzy_eq(norm_song(me.shared_song), norm_song(o.shared_song)) as sm,
+      array(select distinct trim(v) from unnest(o.shared_artists) v
+            where exists (select 1 from unnest(me.shared_artists) u where fuzzy_eq(norm_txt(v), norm_txt(u)))) as ca
+    from me cross join profiles o
+    where o.id <> me.id
+  )
+  select instagram, my_city, my_country, my_age, my_sign, f, r, ca, sm, shared_song,
+         array(select distinct x from unnest(case when f then hf else '{}' end || case when r then hr else '{}' end) x)
+  from pairs
+  where (f and r)
+     or ((f or r) and (cardinality(ca) > 0 or sm
+                       or (f and cardinality(hf) > 0) or (r and cardinality(hr) > 0)))
+  order by (f and r) desc, cardinality(ca) desc, sm desc
+  limit 50
+$$;
+revoke all on function public.find_twins() from public, anon;
+grant execute on function public.find_twins() to authenticated;
+
+create or replace function public.twin_stats()
+returns json language sql stable security definer set search_path = public, extensions as $$
+  with pairs as (
+    select
+      person_fits(a.twin_country, a.twin_age, a.twin_sign, b.my_country, b.my_age, b.my_listening_age, b.my_sign) as f,
+      person_fits(b.twin_country, b.twin_age, b.twin_sign, a.my_country, a.my_age, a.my_listening_age, a.my_sign) as r,
+      cardinality(detail_hits(a.twin_city, a.twin_time, a.twin_since, b.my_city, b.my_time, b.my_since)) > 0 as hf,
+      cardinality(detail_hits(b.twin_city, b.twin_time, b.twin_since, a.my_city, a.my_time, a.my_since)) > 0 as hr,
+      fuzzy_eq(norm_song(a.shared_song), norm_song(b.shared_song)) as sm,
+      exists (select 1 from unnest(a.shared_artists) x join unnest(b.shared_artists) y
+              on fuzzy_eq(norm_txt(x), norm_txt(y))) as ca
+    from profiles a join profiles b
+      on a.id < b.id and (a.twin_country = b.my_country or b.twin_country = a.my_country)
+  )
+  select json_build_object(
+    'people', (select count(*) from profiles),
+    'pairs', (select count(*) from pairs
+              where (f and r) or ((f or r) and (ca or sm or (f and hf) or (r and hr))))
+  )
+$$;
+
+-- Update 7: Datenschutzlücke schließen.
+-- Twin-Beschreibungen (Stadt, Hörzeit, Startmonat) sind öffentlich im Feed. Bisher zählten sie
+-- als Bestätigung, wenn jemand die Beschreibung eines anderen erfüllt ("r"). So hätte man mit
+-- kopierten Feed-Daten ein Match erzwingen und den Instagram-Namen sehen können.
+-- Jetzt zählt in diese Richtung nur, was nirgends öffentlich steht: gemeinsame Artists oder Song.
+drop function if exists public.find_twins();
+create function public.find_twins()
+returns table (
+  instagram text, city text, country text, age smallint, sign text,
+  fwd boolean, rev boolean, common_artists text[], song_match boolean,
+  shared_song text, details text[]
+)
+language sql stable security definer set search_path = public, extensions as $$
+  with me as (select * from profiles where id = auth.uid()),
+  pairs as (
+    select o.*,
+      person_fits(me.twin_country, me.twin_age, me.twin_sign, o.my_country, o.my_age, o.my_listening_age, o.my_sign) as f,
+      person_fits(o.twin_country, o.twin_age, o.twin_sign, me.my_country, me.my_age, me.my_listening_age, me.my_sign) as r,
+      detail_hits(me.twin_city, me.twin_time, me.twin_since, o.my_city, o.my_time, o.my_since) as hf,
+      detail_hits(o.twin_city, o.twin_time, o.twin_since, me.my_city, me.my_time, me.my_since) as hr,
+      fuzzy_eq(norm_song(me.shared_song), norm_song(o.shared_song)) as sm,
+      array(select distinct trim(v) from unnest(o.shared_artists) v
+            where exists (select 1 from unnest(me.shared_artists) u where fuzzy_eq(norm_txt(v), norm_txt(u)))) as ca
+    from me cross join profiles o
+    where o.id <> me.id
+  )
+  select instagram, my_city, my_country, my_age, my_sign, f, r, ca, sm, shared_song,
+         case when f then hf else '{}' end
+  from pairs
+  -- f: your twin description fits them. Needs their private age + sign, so 1 confirmation is enough.
+  -- r: you fit their (public) twin description. Anyone can copy that from the feed, so only
+  --    non-public confirmations count, and one guessable popular artist is not enough.
+  where (f and r)
+     or (f and (cardinality(ca) > 0 or sm or cardinality(hf) > 0))
+     or (r and (cardinality(ca) >= 2 or sm))
+  order by (f and r) desc, cardinality(ca) desc, sm desc
+  limit 50
+$$;
+revoke all on function public.find_twins() from public, anon;
+grant execute on function public.find_twins() to authenticated;
+
+create or replace function public.twin_stats()
+returns json language sql stable security definer set search_path = public, extensions as $$
+  with pairs as (
+    select
+      person_fits(a.twin_country, a.twin_age, a.twin_sign, b.my_country, b.my_age, b.my_listening_age, b.my_sign) as f,
+      person_fits(b.twin_country, b.twin_age, b.twin_sign, a.my_country, a.my_age, a.my_listening_age, a.my_sign) as r,
+      cardinality(detail_hits(a.twin_city, a.twin_time, a.twin_since, b.my_city, b.my_time, b.my_since)) > 0 as hf,
+      cardinality(detail_hits(b.twin_city, b.twin_time, b.twin_since, a.my_city, a.my_time, a.my_since)) > 0 as hr,
+      fuzzy_eq(norm_song(a.shared_song), norm_song(b.shared_song)) as sm,
+      exists (select 1 from unnest(a.shared_artists) x join unnest(b.shared_artists) y
+              on fuzzy_eq(norm_txt(x), norm_txt(y))) as ca
+    from profiles a join profiles b
+      on a.id < b.id and (a.twin_country = b.my_country or b.twin_country = a.my_country)
+  )
+  select json_build_object(
+    'people', (select count(*) from profiles),
+    'pairs', (select count(*) from pairs
+              where (f and r) or (f and (ca or sm or hf)) or (r and (ca or sm or hr)))
+  )
+$$;
+-- Update 8: Alter darf um 1 Jahr abweichen (Wrapped-Daten sind von früher im Jahr, dazwischen kann ein Geburtstag liegen).
+create or replace function public.person_fits(
+  t_country text, t_age int, t_sign text,
+  o_country text, o_age int, o_listening_age int, o_sign text
+) returns boolean language sql immutable as $$
+  select coalesce(t_country = o_country and t_sign = o_sign and t_age is not null
+                  and (abs(t_age - o_age) <= 1 or abs(t_age - o_listening_age) <= 1), false)
+$$;
+
+-- "Is someone looking for you?" ebenfalls mit ±1 Jahr.
+create or replace function public.looking_for(p_country text, p_age int, p_sign text)
+returns table (from_country text, twin_city text, twin_country text, twin_age smallint,
+               twin_sign text, twin_time text, twin_since text)
+language sql stable security definer set search_path = public as $$
+  select my_country, twin_city, twin_country, twin_age, twin_sign, twin_time, twin_since
+  from profiles
+  where twin_country = upper(p_country) and abs(twin_age - p_age) <= 1
+    and (p_sign is null or p_sign = '' or twin_sign = p_sign)
+  order by abs(twin_age - p_age), created_at desc limit 30
+$$;
+revoke all on function public.looking_for(text, int, text) from public;
+grant execute on function public.looking_for(text, int, text) to anon, authenticated;
