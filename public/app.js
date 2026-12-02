@@ -587,7 +587,7 @@ async function loadFeed() {
       return li;
     }));
     $("feed-eyebrow").textContent = near.length
-      ? (near.length === 1 ? "1 person is" : near.length + " people are") + " looking for someone in " + countryName(here) + " · swipe"
+      ? "Someone is looking for you in " + countryName(here) + "? · swipe"
       : "Newest people looking for their twin · swipe";
     $("feed-wrap").hidden = false;
   } catch { /* the feed is optional */ }
