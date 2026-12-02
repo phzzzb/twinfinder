@@ -560,17 +560,45 @@ async function refreshCount() {
 /* ---------- Public: "is someone looking for you?" and the feed ---------- */
 
 const shortMonth = new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" });
+// "Basel, Schweiz" -> "Basel", "dublin" -> "Dublin" (people type it in all sorts of ways).
+function cleanCity(c) {
+  const first = String(c || "").split(",")[0].trim();
+  return first.replace(/(^|[\s-])(\p{Ll})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+}
+
 function renderDesc(d) {
   const li = $("desc-tpl").content.firstElementChild.cloneNode(true);
   li.querySelector(".desc-from").textContent = "Someone in " + countryName(d.from_country) + " is looking for";
   li.querySelector(".desc-main").textContent = [d.twin_age, signName(d.twin_sign)].filter(Boolean).join(" · ");
   const sub = [
-    [d.twin_city, countryName(d.twin_country)].filter(Boolean).join(", "),
+    [cleanCity(d.twin_city), countryName(d.twin_country)].filter(Boolean).join(", "),
     timeName(d.twin_time) ? "listens: " + timeName(d.twin_time).toLowerCase() : "",
     /^\d{4}-\d{2}$/.test(d.twin_since || "") ? "joined " + shortMonth.format(new Date(d.twin_since + "-01T00:00:00Z")) : "",
   ].filter(Boolean);
   li.querySelector(".desc-sub").textContent = sub.join(" · ");
   return li;
+}
+
+// Let the strip drift slowly so it feels alive; stops for good as soon as someone touches it.
+function autoScroll(el) {
+  if (el._auto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  el._auto = true;
+  el.classList.add("auto");
+  let stop = false, dir = 1;
+  const halt = () => { stop = true; el.classList.remove("auto"); };
+  ["pointerdown", "wheel", "touchstart", "keydown", "focusin"].forEach((e) => el.addEventListener(e, halt, { passive: true, once: true }));
+  let pos = el.scrollLeft;
+  const step = () => {
+    if (stop) return;
+    if (el.scrollWidth > el.clientWidth + 2) {
+      pos += 0.35 * dir;
+      if (pos >= el.scrollWidth - el.clientWidth) dir = -1;
+      if (pos <= 0) dir = 1;
+      el.scrollLeft = pos;
+    }
+    requestAnimationFrame(step);
+  };
+  setTimeout(() => requestAnimationFrame(step), 1500);
 }
 
 async function loadFeed() {
@@ -581,11 +609,16 @@ async function loadFeed() {
     const here = guessCountry();
     const near = here ? rows.filter((r) => r.twin_country === here) : [];
     const shown = near.concat(rows.filter((r) => !near.includes(r))).slice(0, 12);
+    const cta = document.createElement("li");
+    cta.className = "desc cta";
+    cta.innerHTML = '<p class="desc-from">Not you?</p><p class="desc-main">Your twin could be next</p>' +
+      '<label class="btn-like" for="card-file">Upload your card</label>';
     $("feed").replaceChildren(...shown.map((r) => {
       const li = renderDesc(r);
       if (near.includes(r)) { li.classList.add("near"); li.querySelector(".desc-from").textContent += " someone in your country"; }
       return li;
-    }));
+    }), cta);
+    autoScroll($("feed"));
     $("feed-eyebrow").textContent = near.length
       ? "Someone is looking for you in " + countryName(here) + "? · swipe"
       : "Newest people looking for their twin · swipe";
