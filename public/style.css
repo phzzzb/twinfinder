@@ -369,3 +369,4 @@ button.big { width: 100%; padding: 16px; font: 800 1.1rem var(--display); }
 .score-label { color: var(--muted); font-size: 14px; }
 .score-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--panel-2); overflow: hidden; }
 .score-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--twin), var(--me)); border-radius: inherit; }
+.feed .desc.near { border-color: var(--me); box-shadow: 0 0 0 1px var(--me) inset; }

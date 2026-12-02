@@ -576,10 +576,20 @@ function renderDesc(d) {
 async function loadFeed() {
   try {
     const rows = await api.recentLooking();
-    if (rows.length) {
-      $("feed").replaceChildren(...rows.map(renderDesc));
-      $("feed-wrap").hidden = false;
-    }
+    if (!rows.length) return;
+    // People looking for someone in the visitor's country first, then the newest. 12 is enough to swipe.
+    const here = guessCountry();
+    const near = here ? rows.filter((r) => r.twin_country === here) : [];
+    const shown = near.concat(rows.filter((r) => !near.includes(r))).slice(0, 12);
+    $("feed").replaceChildren(...shown.map((r) => {
+      const li = renderDesc(r);
+      if (near.includes(r)) { li.classList.add("near"); li.querySelector(".desc-from").textContent += " someone in your country"; }
+      return li;
+    }));
+    $("feed-eyebrow").textContent = near.length
+      ? (near.length === 1 ? "1 person is" : near.length + " people are") + " looking for someone in " + countryName(here) + " · swipe"
+      : "Newest people looking for their twin · swipe";
+    $("feed-wrap").hidden = false;
   } catch { /* the feed is optional */ }
 }
 
