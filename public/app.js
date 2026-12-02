@@ -237,6 +237,7 @@ function fillForm(p) {
   const artists = (p && p.shared_artists) || [];
   ARTIST_IDS.forEach((id, i) => { $(id).value = artists[i] || ""; });
   $("consent").checked = !!p; // an existing profile has already given consent
+  $("share_partners").checked = !!(p && p.share_partners);
   if (!p && !$("my_country").value) $("my_country").value = guessCountry();
   FIELDS.concat(ARTIST_IDS).forEach((f) => $(f).classList.remove("filled"));
   renderTwinPreview(!!p);
@@ -281,6 +282,7 @@ function readForm() {
     twin_sign: v("twin_sign") || null, twin_time: v("twin_time") || null, twin_since: v("twin_since") || null,
     shared_artists: [...new Set(ARTIST_IDS.map(v).filter(Boolean))],
     shared_song: v("shared_song"), twin_song: "",
+    share_partners: $("share_partners").checked,
   };
 }
 

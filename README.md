@@ -45,6 +45,27 @@ With an empty `public/config.js` the page runs in **demo mode** with example pro
 
 If you run it publicly you are the data controller: adapt `privacy.html` and `contact.html` to yourself.
 
+## Partner API (for other Audio Twin finders)
+
+Users who tick **“Also look on other Audio Twin sites”** can be found from other sites. Instagram names are never returned. If a match comes back, send your user to the `site` URL so both twins end up in one place.
+
+```bash
+curl -X POST "https://jfpubqwzvdfzxfcmmtag.supabase.co/rest/v1/rpc/partner_match" \
+  -H "apikey: sb_publishable_mvycZp2PrcGfTMnbtSwfjA_BQohaR7V" \
+  -H "Content-Type: application/json" \
+  -d '{"p_country":"DE","p_age":31,"p_sign":"aries",
+       "p_twin_country":"LV","p_twin_age":42,"p_twin_sign":"capricorn"}'
+```
+
+| Parameter | Meaning |
+|---|---|
+| `p_country`, `p_age`, `p_sign` | Your user, as Wrapped would describe them (ISO country code, age or listening age, star sign in English) |
+| `p_twin_country`, `p_twin_age`, `p_twin_sign` | The twin on your user’s card |
+
+Each row has `kind` (`your_twin_may_be_here` or `someone_here_is_looking_for_you`), `city`, `country`, `age`, `listening_age`, `sign`, `listens`, `since`, `artists`, `song`, `site`. Ages match within ±1 year. Use city, artists and song to confirm before you show anything to your user.
+
+Run the same idea on your side and open an issue, and we will query yours too.
+
 ## Contributing / partner sites
 
 Ideas, fixes and better screenshot parsing for other languages are welcome via issues and pull requests.

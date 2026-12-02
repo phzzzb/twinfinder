@@ -361,3 +361,4 @@ input:focus, select:focus { border-color: var(--me); box-shadow: 0 0 0 3px color
 button.big { width: 100%; padding: 16px; font: 800 1.1rem var(--display); }
 @media (max-width: 460px) { .row3 { grid-template-columns: 1fr 1fr; } .row3 .field:first-child { grid-column: 1 / -1; } .step-head .btn-like { padding: 8px 14px; font-size: 13px; } }
 .step .msg:empty { display: none; }
+.consent.partner { margin-bottom: -4px; }
