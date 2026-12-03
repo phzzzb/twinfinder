@@ -123,10 +123,15 @@ function supabaseApi() {
       try { counted = sessionStorage.getItem("tf-visit") === "1"; } catch {}
       if (!counted) {
         const h = await sb.rpc("hit");
-        if (!h.error && h.data) { try { sessionStorage.setItem("tf-visit", "1"); } catch {} return h.data; }
+        if (!h.error && h.data) {
+          try { sessionStorage.setItem("tf-visit", "1"); sessionStorage.setItem("tf-visits", String(h.data.visits || "")); } catch {}
+          return h.data;
+        }
       }
+      let visits = 0;
+      try { visits = Number(sessionStorage.getItem("tf-visits")) || 0; } catch {}
       const r = await sb.rpc("twin_stats");
-      if (!r.error && r.data) return r.data;
+      if (!r.error && r.data) return { ...r.data, visits };
       return { people: check(await sb.rpc("twin_count")), pairs: null };
     },
     async recentLooking() { return check(await sb.rpc("recent_looking")) || []; },
@@ -600,7 +605,8 @@ $("copy").addEventListener("click", async () => {
 // Real numbers only, and only once they are big enough to mean something.
 const SHOW_PEOPLE_FROM = 50, SHOW_VISITS_FROM = 500;
 let statsCache = null;
-const POST_VIEWS = "189,647";
+// Views of our posts (owner's figure, 189,647) plus every site visit counted since 3 Dec 2026 (counter stood at 385).
+const POST_VIEWS = 189647, VISITS_AT_START = 385;
 async function refreshCount() {
   try {
     const st = statsCache && !statsCache.stale ? statsCache : await api.stats();
@@ -615,7 +621,7 @@ async function refreshCount() {
     $("stats-tag").hidden = false;
     // Views of our posts on X & other socials (owner's figure), shown until the real sign-up count is big enough.
     $("count").hidden = false;
-    $("count").textContent = POST_VIEWS + " views";
+    $("count").textContent = (POST_VIEWS + Math.max(0, visits - VISITS_AT_START)).toLocaleString("en") + " views";
   } catch { /* the counter is optional */ }
 }
 
