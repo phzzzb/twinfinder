@@ -553,7 +553,7 @@ async function refreshCount() {
     $("stats-tag").hidden = a || b || c;
     // Views of our posts on X & other socials (owner's figure), shown until the real sign-up count is big enough.
     $("count").hidden = false;
-    $("count").textContent = people >= SHOW_PEOPLE_FROM ? people.toLocaleString("en") + " people in" : POST_VIEWS + " views";
+    $("count").textContent = POST_VIEWS + " views";
   } catch { /* the counter is optional */ }
 }
 
