@@ -373,3 +373,8 @@ button.big { width: 100%; padding: 16px; font: 800 1.1rem var(--display); }
 .feed.auto { scroll-snap-type: none; }
 .feed .desc.cta { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 1px dashed var(--me); background: transparent; }
 .feed .desc.cta .desc-main { color: var(--text); font-size: 1.25rem; }
+/* Glowing dot in front of the header counter */
+.count { display: inline-flex; align-items: center; gap: 8px; color: var(--text); }
+.count::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--me); box-shadow: 0 0 0 0 color-mix(in srgb, var(--me) 70%, transparent); animation: pulse-dot 2s ease-out infinite; }
+@keyframes pulse-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--me) 70%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
+@media (prefers-reduced-motion: reduce) { .count::before { animation: none; } }
