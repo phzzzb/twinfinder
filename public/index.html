@@ -62,7 +62,15 @@
         <input id="card-file" class="sr-only" type="file" accept="image/*" multiple>
         <button id="login-btn" class="linkish" type="button">No screenshot? Type it in</button>
         <p id="login-msg" class="msg" role="status"></p>
-        <p class="fine">Your screenshot is read on your phone and never uploaded. No account, no email, no tracking.</p>
+        <div class="email-only" hidden>
+          <button id="signin-open" class="linkish small-link" type="button">Already joined? Sign in with your email</button>
+          <form id="signin-form" class="inline-email" hidden>
+            <input id="signin-email" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Your email" required>
+            <button type="submit" class="small">Send link</button>
+          </form>
+          <p id="signin-msg" class="msg" role="status"></p>
+        </div>
+        <p class="fine">Your screenshot is read on your phone and never uploaded. No account, no password, no tracking.</p>
       </div>
 
       <section class="card search-me" aria-labelledby="sm-title">
@@ -188,6 +196,16 @@
       </div>
 
       <div id="my-twin" class="card twin-summary"></div>
+
+      <div id="notify-card" class="card notify email-only" hidden>
+        <h2>Get an email when your twin joins</h2>
+        <p class="hint">Most twins sign up days later. We email you once when someone who fits joins, and you can sign in with this email on any device. Optional, never shown to anyone.</p>
+        <form id="notify-form" class="inline-email">
+          <input id="notify-email" type="email" autocomplete="email" placeholder="you@example.com" aria-label="Your email" required>
+          <button type="submit" class="small">Notify me</button>
+        </form>
+        <p id="notify-msg" class="msg" role="status"></p>
+      </div>
 
       <div class="card share-twin">
         <div>

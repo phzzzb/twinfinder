@@ -45,6 +45,17 @@ With an empty `public/config.js` the page runs in **demo mode** with example pro
 
 If you run it publicly you are the data controller: adapt `privacy.html` and `contact.html` to yourself.
 
+## Email: “your twin joined” + sign in on any device (optional)
+
+Visitors stay anonymous by default. On the matches page they can add an email:
+
+- Supabase turns the anonymous account into an email account (`auth.updateUser`). The email lives in Supabase Auth, not in `profiles`.
+- When a new or edited profile matches someone with a confirmed email, a database trigger (`notify_matches`, see `supabase/update-10-email.sql`) sends one mail through the [Brevo](https://www.brevo.com) API via `pg_net`. `notify_log` prevents duplicates.
+- On another device, “Already joined? Sign in with your email” sends a magic link (`signInWithOtp`, no new accounts).
+- “Delete profile” calls `delete_me()`, which removes the whole account including the email.
+
+Setup: run `update-10-email.sql`, store `brevo_api_key` and `brevo_sender` with `vault.create_secret(...)`, configure custom SMTP and the site URL in Supabase Auth, then set `emailEnabled: true` in `public/config.js`.
+
 ## Partner API (for other Audio Twin finders)
 
 Users who tick **“Also look on other Audio Twin sites”** can be found from other sites. Instagram names are never returned. If a match comes back, send your user to the `site` URL so both twins end up in one place.

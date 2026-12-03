@@ -378,3 +378,7 @@ button.big { width: 100%; padding: 16px; font: 800 1.1rem var(--display); }
 .count::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--me); box-shadow: 0 0 0 0 color-mix(in srgb, var(--me) 70%, transparent); animation: pulse-dot 2s ease-out infinite; }
 @keyframes pulse-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--me) 70%, transparent); } 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
 @media (prefers-reduced-motion: reduce) { .count::before { animation: none; } }
+.inline-email { display: flex; gap: 8px; margin-top: 8px; }
+.inline-email input { flex: 1; min-width: 0; }
+.email-only .small-link { font-size: 14px; margin-top: 4px; }
+.notify { border-color: color-mix(in srgb, var(--me) 45%, var(--line)); }

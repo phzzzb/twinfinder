@@ -100,7 +100,22 @@ function supabaseApi() {
     async count() { return check(await sb.rpc("twin_count")); },
     async getProfile(uid) { return check(await sb.from("profiles").select("*").eq("id", uid).maybeSingle()); },
     async saveProfile(uid, p) { check(await sb.from("profiles").upsert({ ...p, id: uid, updated_at: new Date().toISOString() })); },
-    async deleteProfile(uid) { check(await sb.from("profiles").delete().eq("id", uid)); },
+    async deleteProfile(uid) {
+      // Deletes the whole account incl. email (update 10). Older database: delete the profile only.
+      const { error } = await sb.rpc("delete_me");
+      if (error) check(await sb.from("profiles").delete().eq("id", uid));
+      else await sb.auth.signOut();
+    },
+    // Email: optional, for "your twin joined" mails and signing in on another device.
+    async emailState() {
+      const u = (await sb.auth.getUser()).data.user;
+      if (!u) return {};
+      return { email: u.email && u.email_confirmed_at ? u.email : "", pending: u.new_email || (u.email && !u.email_confirmed_at ? u.email : "") };
+    },
+    async linkEmail(email) { check(await sb.auth.updateUser({ email }, { emailRedirectTo: location.origin + "/" })); },
+    async emailSignIn(email) {
+      check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: location.origin + "/" } }));
+    },
     async findTwins() { return check(await sb.rpc("find_twins")) || []; },
     async stats() {
       // Count one visit per browser session; everything else just reads.
@@ -157,6 +172,9 @@ function demoApi() {
       const s = load(); s.profile = p; store(s);
     },
     async deleteProfile() { const s = load(); delete s.profile; store(s); },
+    async emailState() { const s = load(); return { email: s.email || "", pending: "" }; },
+    async linkEmail(email) { const s = load(); s.email = email; store(s); },
+    async emailSignIn() {},
     async findTwins() {
       const me = load().profile;
       if (!me) return [];
@@ -395,12 +413,54 @@ $("delete").addEventListener("click", async () => {
   try {
     await api.deleteProfile(user.id);
     profile = null;
+    clearDraft();
     fillForm(null);
     $("cancel-edit").hidden = true;
-    show("view-profile");
+    await route(await api.currentUser()); // signed out after a full account delete
     refreshCount();
   } catch (e) { setMsg($("matches-msg"), errorText(e), "error"); }
   finally { btn.disabled = false; btn.dataset.armed = ""; btn.textContent = "Delete profile for good"; }
+});
+
+/* ---------- Email: notify when the twin joins, sign in on other devices ---------- */
+
+const EMAIL_ON = !!cfg.emailEnabled || DEMO;
+document.querySelectorAll(".email-only").forEach((el) => { el.hidden = !EMAIL_ON; });
+const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+
+async function renderNotify() {
+  if (!EMAIL_ON) return;
+  const st = await api.emailState().catch(() => ({}));
+  const form = $("notify-form"), msg = $("notify-msg");
+  if (st.email) { form.hidden = true; setMsg(msg, "✓ We’ll email " + st.email + " when your twin joins. You can sign in with it on any device.", "ok"); }
+  else if (st.pending) { form.hidden = false; $("notify-email").value = st.pending; setMsg(msg, "Check your inbox and tap the link to confirm " + st.pending + ".", "ok"); }
+  else { form.hidden = false; setMsg(msg, ""); }
+}
+
+$("notify-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const email = $("notify-email").value.trim().toLowerCase();
+  const msg = $("notify-msg");
+  if (!validEmail(email)) return setMsg(msg, "That doesn’t look like an email address.", "error");
+  try {
+    await api.linkEmail(email);
+    if (DEMO) return renderNotify();
+    setMsg(msg, "Almost done: check your inbox and tap the link to confirm.", "ok");
+  } catch (e) {
+    setMsg(msg, /already|registered|exists/i.test(e && e.message || "") ? "This email is already used for another profile. Sign in with it on the start page instead." : errorText(e), "error");
+  }
+});
+
+$("signin-open").addEventListener("click", () => { $("signin-form").hidden = false; $("signin-email").focus(); });
+$("signin-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const email = $("signin-email").value.trim().toLowerCase();
+  const msg = $("signin-msg");
+  if (!validEmail(email)) return setMsg(msg, "That doesn’t look like an email address.", "error");
+  try {
+    await api.emailSignIn(email);
+    setMsg(msg, "If this email belongs to a profile, a sign-in link is on its way. Open it on this device.", "ok");
+  } catch (e) { setMsg(msg, errorText(e), "error"); }
 });
 
 /* ---------- Matches ---------- */
@@ -498,6 +558,7 @@ function renderMatch(r) {
 
 async function showMatches() {
   show("view-matches");
+  renderNotify();
   $("cancel-edit").hidden = true;
   renderTwinSummary(profile);
   $("matches").replaceChildren();
@@ -1003,7 +1064,11 @@ $("link-btn").addEventListener("click", async () => {
 
 async function route(u) {
   user = u;
-  if (!user) { profile = null; show("view-login"); return; }
+  if (!user) {
+    profile = null; show("view-login");
+    if (EMAIL_ON && new URLSearchParams(location.search).get("login")) { $("signin-form").hidden = false; }
+    return;
+  }
   try { profile = await api.getProfile(user.id); }
   catch (e) { profile = null; setMsg($("profile-msg"), errorText(e), "error"); }
   if (profile) await showMatches();

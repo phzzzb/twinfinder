@@ -4,4 +4,6 @@
 window.TWIN_CONFIG = {
   supabaseUrl: "",
   supabaseAnonKey: "",
+  // true once email (custom SMTP + Brevo key) is set up, see README
+  emailEnabled: false,
 };
