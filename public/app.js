@@ -539,7 +539,7 @@ $("copy").addEventListener("click", async () => {
 // Real numbers only, and only once they are big enough to mean something.
 const SHOW_PEOPLE_FROM = 50, SHOW_VISITS_FROM = 500;
 let statsCache = null;
-const POST_VIEWS = "189k+";
+const POST_VIEWS = "189,647";
 async function refreshCount() {
   try {
     const st = statsCache && !statsCache.stale ? statsCache : await api.stats();
