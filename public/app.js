@@ -549,8 +549,9 @@ async function refreshCount() {
     const a = put("stat-visits", visits, visits >= SHOW_VISITS_FROM);
     const b = put("stat-people", people, people >= SHOW_PEOPLE_FROM);
     const c = put("stat-pairs", pairs, people >= SHOW_PEOPLE_FROM && pairs > 0);
-    $("stats").hidden = !(a || b || c);
-    $("stats-tag").hidden = a || b || c;
+    // The visits/people line is switched off on purpose: the owner prefers only the post views in the header.
+    $("stats").hidden = true;
+    $("stats-tag").hidden = false;
     // Views of our posts on X & other socials (owner's figure), shown until the real sign-up count is big enough.
     $("count").hidden = false;
     $("count").textContent = POST_VIEWS + " views";
